@@ -116,14 +116,13 @@ export default class KewArCode extends H5P.EventDispatcher {
       this.params.h5p = this.params.h5p[Math.floor(Math.random() * this.params.h5p.length)];
     }
 
-    // Decode strings and strip potentially dangerous code
+    // Decode strings once. They must be used as plain text only. Subcontent (h5p) needs to handle its params itself.
     for (let section in this.params) {
-      if (['codeType', 'behaviour', 'introduction'].includes(section)) {
+      if (['codeType', 'behaviour', 'introduction', 'h5p'].includes(section)) {
         continue;
       }
 
       this.params[section] = Util.htmlDecodeDeep(this.params[section]);
-      this.params[section] = Util.stripHTMLDeep(this.params[section]);
     }
 
     /**
@@ -178,7 +177,7 @@ export default class KewArCode extends H5P.EventDispatcher {
         payload = `mailto:${this.params.email}`;
         display = this.buildDisplay(
           this.params.l10n.email,
-          `<a href="mailto:${this.params.email}">${this.params.email}</a>`,
+          this.buildLink(this.params.email, `mailto:${this.params.email}`, ['mailto:']),
         );
       }
       else if (this.params.codeType === 'location') {
@@ -202,13 +201,13 @@ export default class KewArCode extends H5P.EventDispatcher {
       }
       else if (this.params.codeType === 'text') {
         payload = this.params.text;
-        display = this.buildDisplay(this.params.l10n.text, this.params.text.replace(/\n/g, '<br />'));
+        display = this.buildDisplay(this.params.l10n.text, this.buildMultilineText(this.params.text));
       }
       else if (this.params.codeType === 'url') {
         payload = this.params.url;
         display = this.buildDisplay(
           this.params.l10n.url,
-          `<a href="${this.params.url}" target="blank">${this.params.url}</a>`,
+          this.buildLink(this.params.url, this.params.url),
         );
       }
       else if (this.params.codeType === 'h5p') {
@@ -226,7 +225,7 @@ export default class KewArCode extends H5P.EventDispatcher {
 
         display = this.buildDisplay(
           this.params.l10n.url,
-          `<a href="${payload}" target="blank">${payload}</a>`,
+          this.buildLink(payload, payload),
         );
       }
 
@@ -375,13 +374,13 @@ export default class KewArCode extends H5P.EventDispatcher {
       if (contact.email !== '') {
         displayContent.push({
           name: this.params.l10n.email,
-          content: `<a href="mailto:${contact.email}">${contact.email}</a>`,
+          content: this.buildLink(contact.email, `mailto:${contact.email}`, ['mailto:']),
         });
       }
       if (contact.url !== '') {
         displayContent.push({
           name: this.params.l10n.url,
-          content: `<a href="${contact.url}" target="blank">${contact.url}</a>`,
+          content: this.buildLink(contact.url, contact.url),
         });
       }
       const addressChunks =
@@ -495,15 +494,55 @@ export default class KewArCode extends H5P.EventDispatcher {
     };
 
     /**
+     * Build link. Falls back to plain text if URL is not safe.
+     * @param {string} text Link text.
+     * @param {string} url URL to link to.
+     * @param {string[]} [allowedProtocols] Allowed protocols including the colon.
+     * @returns {HTMLElement|Text} Link or text node if URL is not safe.
+     */
+    this.buildLink = function (text, url, allowedProtocols) {
+      const safeURL = Util.sanitizeURL(url, allowedProtocols);
+      if (!safeURL) {
+        return document.createTextNode(text);
+      }
+
+      const link = document.createElement('a');
+      link.setAttribute('href', safeURL);
+      if (!safeURL.startsWith('mailto:')) {
+        link.setAttribute('target', 'blank');
+      }
+      link.textContent = text;
+
+      return link;
+    };
+
+    /**
+     * Build text with line breaks.
+     * @param {string} text Text, lines separated by newline character.
+     * @returns {DocumentFragment} Text with line break elements.
+     */
+    this.buildMultilineText = function (text) {
+      const fragment = document.createDocumentFragment();
+      text.split('\n').forEach((line, index) => {
+        if (index > 0) {
+          fragment.append(document.createElement('br'));
+        }
+        fragment.append(line);
+      });
+
+      return fragment;
+    };
+
+    /**
      * Build display for overlay.
      * @param {string} [titleText] Text for the title, can be empty.
-     * @param {object|string} [rows] Content rows.
+     * @param {object[]|string|Node} [rows] Content rows.
      * @param {string} rows.name Name of the row.
-     * @param {string} rows.content Content of the row.
+     * @param {string|Node} rows.content Content of the row. Strings are set as plain text.
      * @returns {HTMLElement} Display element.
      */
     this.buildDisplay = function (titleText = '', rows = '') {
-      if (typeof rows === 'string') {
+      if (typeof rows === 'string' || rows instanceof Node) {
         rows = [{ name: '', content: rows }];
       }
 
@@ -514,7 +553,7 @@ export default class KewArCode extends H5P.EventDispatcher {
       // Title
       const title = document.createElement('div');
       title.classList.add('h5p-kewar-code-display-title');
-      title.innerHTML = titleText;
+      title.textContent = titleText;
       display.appendChild(title);
 
       // Rows
@@ -525,13 +564,13 @@ export default class KewArCode extends H5P.EventDispatcher {
         if (rowContent.name !== '') {
           const name = document.createElement('div');
           name.classList.add('h5p-kewar-code-display-row-name');
-          name.innerHTML = `${rowContent.name}: `;
+          name.textContent = `${rowContent.name}: `;
           row.appendChild(name);
         }
 
         const content = document.createElement('div');
         content.classList.add('h5p-kewar-code-display-row-content');
-        content.innerHTML = rowContent.content;
+        content.append(rowContent.content);
         row.appendChild(content);
 
         display.appendChild(row);

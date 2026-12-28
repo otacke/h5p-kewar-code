@@ -207,7 +207,7 @@
         "description": "Website to link to (must start with https:// or http://)",
         "placeholder": "https://fictional-h5p-fan-club.org",
         "regexp": {
-          "pattern": "https?://([0-9a-z.-]+).[a-z.]{2,}([0-9a-z.-_]*)*/?",
+          "pattern": "^https?://([0-9a-z.-]+).[a-z.]{2,}([0-9a-z.-_]*)*/?",
           "modifiers": "i"
         },
         "optional": true,
@@ -785,7 +785,7 @@
         "placeholder": "https://fictional-h5p-fan-club.org",
         "maxLength": 2000,
         "regexp": {
-          "pattern": "https?://([0-9a-z.-]+).[a-z.]{2,}([0-9a-z.-_]*)*/?",
+          "pattern": "^https?://([0-9a-z.-]+).[a-z.]{2,}([0-9a-z.-_]*)*/?",
           "modifiers": "i"
         }
       }

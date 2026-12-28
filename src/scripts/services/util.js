@@ -51,33 +51,22 @@ export default class Util {
   }
 
   /**
-   * Retrieve string without HTML tags.
-   * @param {string} html Input string.
-   * @returns {string} Output string.
+   * Sanitize URL. Expects a plain string, i.e. HTML entities must be decoded already.
+   * @param {string} input Input to sanitize.
+   * @param {string[]} [allowedProtocols] Allowed protocols including the colon.
+   * @returns {string|null} Normalized safe URL or null if invalid/not allowed.
    */
-  static stripHTML(html) {
-    const div = document.createElement('div');
-    div.innerHTML = html;
-    return div.textContent || div.innerText || '';
-  }
+  static sanitizeURL(input, allowedProtocols = ['https:', 'http:']) {
+    if (typeof input !== 'string' || input.trim() === '') {
+      return null;
+    }
 
-  /**
-   * Retrieve object without HTML in strings.
-   * @param {object|string|number} elements Elements to strip HTML from.
-   * @returns {object|string|number} Output elements.
-   */
-  static stripHTMLDeep(elements) {
-    if (typeof elements === 'object') {
-      for (let element in elements) {
-        elements[element] = Util.stripHTMLDeep(elements[element]);
-      }
-      return elements;
+    try {
+      const url = new URL(input.trim(), document.baseURI);
+      return allowedProtocols.includes(url.protocol) ? url.href : null;
     }
-    else if (typeof elements === 'string') {
-      return Util.stripHTML(elements);
-    }
-    else {
-      return elements;
+    catch {
+      return null;
     }
   }
 }
